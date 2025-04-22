@@ -4,7 +4,7 @@ import numpy as np
 import cv2
 from kornia.utils import tensor_to_image
 import torch
-
+from typing import Union
 
 def plot_matches(
     img0: np.ndarray,
@@ -109,12 +109,12 @@ def add_alpha_channel(img: np.ndarray) -> np.ndarray:
         return img
 
 
-def stich(img0: np.ndarray | torch.Tensor, img1: np.ndarray | torch.Tensor, result_dict: dict) -> np.ndarray:
+def stich(img0: Union[np.ndarray, torch.Tensor], img1: Union[np.ndarray, torch.Tensor], result_dict: dict) -> np.ndarray:
     """Stich two images together.
 
     Args:
-        img0 (np.ndarray | torch.Tensor): img0 (to be warped as part of stitching)
-        img1 (np.ndarray | torch.Tensor): img1 (is not warped in stitching)
+        img0 (Union[np.ndarray, torch.Tensor]): img0 (to be warped as part of stitching)
+        img1 (Union[np.ndarray, torch.Tensor]): img1 (is not warped in stitching)
         result_dict (dict): BaseMatcher return dict of results. Required keys: ["H"]
 
     Returns:

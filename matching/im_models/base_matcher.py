@@ -226,8 +226,11 @@ class EnsembleMatcher(BaseMatcher):
     def _forward(self, img0: torch.Tensor, img1: torch.Tensor) -> Tuple[np.ndarray, np.ndarray, None, None, None, None]:
         all_matched_kpts0, all_matched_kpts1 = [], []
         for matcher in self.matchers:
-            matched_kpts0, matched_kpts1, _, _, _, _ = matcher._forward(img0, img1)
-            all_matched_kpts0.append(to_numpy(matched_kpts0))
-            all_matched_kpts1.append(to_numpy(matched_kpts1))
+            try:
+                matched_kpts0, matched_kpts1, _, _, _, _ = matcher._forward(img0, img1)
+                all_matched_kpts0.append(to_numpy(matched_kpts0))
+                all_matched_kpts1.append(to_numpy(matched_kpts1))
+            except:
+                pass
         all_matched_kpts0, all_matched_kpts1 = np.concatenate(all_matched_kpts0), np.concatenate(all_matched_kpts1)
         return all_matched_kpts0, all_matched_kpts1, None, None, None, None
