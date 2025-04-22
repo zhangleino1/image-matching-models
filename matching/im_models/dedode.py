@@ -9,7 +9,7 @@ import kornia
 from matching import get_version, THIRD_PARTY_DIR, WEIGHTS_DIR, BaseMatcher
 from matching.utils import add_to_path, resize_to_divisible
 
-add_to_path(THIRD_PARTY_DIR.joinpath('DeDoDe'))
+add_to_path(THIRD_PARTY_DIR.joinpath("DeDoDe"))
 
 from DeDoDe import dedode_detector_L, dedode_descriptor_G
 from DeDoDe.matchers.dual_softmax_matcher import DualSoftMaxMatcher
@@ -23,6 +23,10 @@ class DedodeMatcher(BaseMatcher):
 
     def __init__(self, device="cpu", max_num_keypoints=2048, dedode_thresh=0.05, detector_version=2, *args, **kwargs):
         super().__init__(device, **kwargs)
+
+        if self.device != "cuda": # only cuda devices work due to autocast in cuda in upstream.
+            raise ValueError("Only device 'cuda' supported for DeDoDe.")
+
         self.max_keypoints = max_num_keypoints
         self.threshold = dedode_thresh
         self.normalize = tfm.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
@@ -121,7 +125,7 @@ class DedodeKorniaMatcher(BaseMatcher):
         descriptor_weights="G-C4",
         match_thresh=0.05,
         *args,
-        **kwargs
+        **kwargs,
     ):
         super().__init__(device, **kwargs)
 

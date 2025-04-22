@@ -1,14 +1,14 @@
 # Image Matching Models (IMM)
 
-A unified API for quickly and easily trying 29 (and growing!) image matching models.
+A unified API for quickly and easily trying 34 (and growing!) image matching models.
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/gmberton/image-matching-models/blob/main/demo.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/alexstoken/image-matching-models/blob/main/demo.ipynb)
 
 Jump to: [Install](#install) | [Use](#use) | [Models](#available-models) | [Add a Model/Contributing](#adding-a-new-method) | [Acknowledgements](#acknowledgements) | [Cite](#cite)
 
 ### Matching Examples
 Compare matching models across various scenes. For example, we show `SIFT-LightGlue` and `LoFTR` matches on pairs: 
-<p>(1) outdoor, (2) indoor, (3) satellite remote sensing, (4) paintings, and (5) a false positive. </p>
+<p>(1) outdoor, (2) indoor, (3) satellite remote sensing, (4) paintings, (5) a false positive, and (6) spherical. </p>
 <details open><summary>
 SIFT-LightGlue
 </summary>
@@ -18,6 +18,8 @@ SIFT-LightGlue
   <img src="assets/example_sift-lg/output_4_matches.jpg" width="195" />
   <img src="assets/example_sift-lg/output_1_matches.jpg" width="195" />
   <img src="assets/example_sift-lg/output_0_matches.jpg" width="195" />
+    <img src="assets/example_sift-lg/output_5_matches.jpg" width="195" />
+
 </p>
 </details>
 
@@ -30,6 +32,7 @@ LoFTR
   <img src="assets/example_loftr/output_4_matches.jpg" width="195" />
   <img src="assets/example_loftr/output_1_matches.jpg" width="195" />
   <img src="assets/example_loftr/output_0_matches.jpg" width="195" />
+  <img src="assets/example_loftr/output_5_matches.jpg" width="195" />
 </p>
 </details>
 
@@ -50,9 +53,9 @@ SIFT and DeDoDe
 ### From Source [Recommended]
 If you want to to install from source (easiest to edit, use `benchmark.py`, `demo.ipynb`), 
 ```bash
-git clone --recursive https://github.com/gmberton/image-matching-models
+git clone --recursive https://github.com/alexstoken/image-matching-models
 cd image-matching-models
-pip install .
+pip install -e .
 ```
 Some models (`omniglue`, LoFTR family) require one-off dependencies (`tensorflow`, `pytorch-lightning`), which are not included in the default list. To install these, use 
 ```
@@ -60,15 +63,21 @@ pip install .[all]
 ```
 This will install all dependencies needed to run all models.
 
+We recommend using torch>=2.2, we didn't test most models with older versions.
+
 ### As package (simplest)
 You can install directly to your package directory with 
 ```bash
-pip install git+https://github.com/gmberton/image-matching-models.git
+pip install git+https://github.com/alexstoken/image-matching-models.git
 ```
 Similar to the above, to get all optional dependencies, use the `[all]` addendum:
 ```bash
-pip install "image-matching-models[all] @ git+https://github.com/gmberton/image-matching-models.git"
+pip install "image-matching-models[all] @ git+https://github.com/alexstoken/image-matching-models.git"
 ```
+
+> [!Note]  
+> SphereGlue depends on `torch-geometric` and `torch-cluster` which require that you pass an additional parameter given your installed versions of torch and CUDA like so: `pip install .[all] -f https://data.pyg.org/whl/torch-2.5.0+cu124.html` (replace `cu124` with `cpu` for CPU version). See [PyTorch Geometric installation docs](https://pytorch-geometric.readthedocs.io/en/latest/install/installation.html) for more information 
+
 
 ## Use
 
@@ -76,10 +85,11 @@ You can use any of the matchers with
 
 ```python
 from matching import get_matcher
+from matching.viz import plot_matches
 
-device = 'cuda' # 'cpu'
-matcher = get_matcher('superglue', device=device)  # Choose any of our ~30+ matchers listed below
-img_size = 512 # optional
+device = 'cuda'  # 'cpu'
+matcher = get_matcher('superpoint-lg', device=device)  # Choose any of our ~30+ matchers listed below
+img_size = 512  # optional
 
 img0 = matcher.load_image('assets/example_pairs/outdoor/montmartre_close.jpg', resize=img_size)
 img1 = matcher.load_image('assets/example_pairs/outdoor/montmartre_far.jpg', resize=img_size)
@@ -87,7 +97,7 @@ img1 = matcher.load_image('assets/example_pairs/outdoor/montmartre_far.jpg', res
 result = matcher(img0, img1)
 num_inliers, H, inlier_kpts0, inlier_kpts1 = result['num_inliers'], result['H'], result['inlier_kpts0'], result['inlier_kpts1']
 # result.keys() = ['num_inliers', 'H', 'all_kpts0', 'all_kpts1', 'all_desc0', 'all_desc1', 'matched_kpts0', 'matched_kpts1', 'inlier_kpts0', 'inlier_kpts1']
-plot_matches(img0, img1, result)
+plot_matches(img0, img1, result, save_path='plot_matches.png')
 ```
 
 You can also run this as a standalone script, which will perform inference on the the examples inside `./assets`. You may also resolution (`im_size`) and number of keypoints (`n_kpts`). This will take a few seconds on a laptop's CPU, and will produce the same images that you see above.
@@ -113,7 +123,7 @@ To extract keypoints and descriptions (when available) from a single image, use 
 from matching import get_matcher
 
 device = 'cuda' # 'cpu'
-matcher = get_matcher('superglue', device=device)  # Choose any of our ~30+ matchers listed below
+matcher = get_matcher('xfeat', device=device)  # Choose any of our ~30+ matchers listed below
 img_size = 512 # optional
 
 img = matcher.load_image('assets/example_pairs/outdoor/montmartre_close.jpg', resize=img_size)
@@ -132,16 +142,17 @@ python main_extractor.py --matcher sift-lg --device cpu --out_dir output_sift-lg
 ## Available Models
 You can choose any of the following methods (input to `get_matcher()`):
 
-**Dense**: ```roma, tiny-roma, dust3r, mast3r```
+**Dense**: ```roma, tiny-roma, dust3r, mast3r, minima-roma```
 
-**Semi-dense**: ```loftr, eloftr, se2loftr, aspanformer, matchformer, xfeat-star```
+**Semi-dense**: ```loftr, eloftr, se2loftr, xoftr, minima-loftr, aspanformer, matchformer, xfeat-star, xfeat-star-steerers[-perm/-learned], ```
 
-**Sparse**: ```[sift, superpoint, disk, aliked, dedode, doghardnet, gim, xfeat]-lg, dedode, steerers, dedode-kornia, [sift, orb, doghardnet]-nn, patch2pix, superglue, r2d2, d2net,  gim-dkm, xfeat, omniglue, [dedode, xfeat, aliked]-subpx```
+**Sparse**: ```[sift, superpoint, disk, aliked, dedode, doghardnet, gim, xfeat]-lg, dedode, steerers, affine-steerers, xfeat-steerers[-perm/learned], dedode-kornia, [sift, orb, doghardnet]-nn, patch2pix, superglue, r2d2, d2net,  gim-dkm, xfeat, omniglue, [dedode, xfeat, aliked]-subpx, [sift, superpoint]-sphereglue, minima-splg```
+
 
 > [!TIP]
-> You can pass a list of matchers, i.e. `get_matcher([xfeat, tiny-roma])` to run both matchers and concatenate their keypoints. 
+> You can pass a list of matchers, i.e. `get_matcher([xfeat, tiny-roma])` to run both matchers and concatenate their keypoints.
 
-All the matchers can run on GPU, and most of them can run both on GPU or CPU. A few can't run on CPU.
+Most matchers can run on CPU and GPU. MPS is not tested. See [Model Details](#model-details) for runtimes. If a runtime is ❌, it means that model can not run on that device. 
 
 ## Model Details
 > [!IMPORTANT]
@@ -149,16 +160,21 @@ All the matchers can run on GPU, and most of them can run both on GPU or CPU. A 
 
 | Model | Code | Paper | GPU Runtime (s/img)| CPU Runtime (s/img) |
 |-------|------|-------|----|----|
+| MINIMA (arxiv '24)| [Official](https://github.com/LSXI7/MINIMA/tree/main) | [arxiv](https://arxiv.org/abs/2412.19412) | | 11.32 / 7.355 / 96.6 / 0.561
+| XoFTR (CVPR IMW '24) | [Official](https://github.com/OnderT/XoFTR?tab=readme-ov-file) | [pdf](https://openaccess.thecvf.com/content/CVPR2024W/IMW/papers/Tuzcuoglu_XoFTR_Cross-modal_Feature_Matching_Transformer_CVPRW_2024_paper.pdf) | | 8.954 |
+| Affine Steerers (ECCV '24) | [Official](https://github.com/georg-bn/affine-steerers?tab=readme-ov-file) | [arxiv](https://arxiv.org/abs/2408.14186)| 0.677 | ❌ |
 | Keypt2Subpx* (ECCV '24) | [Official](https://github.com/KimSinjeong/keypt2subpx) | [arxiv](https://arxiv.org/abs/2407.11668)| 0.055 /0.164 / 0.033 / 0.291  | -- |
 | MASt3R (ArXiv '24) | [Official](https://github.com/naver/mast3r?tab=readme-ov-file) | [arxiv](https://arxiv.org/abs/2406.09756) | 0.699 | -- |
 | Efficient-LoFTR (CVPR '24) | [Official](https://github.com/zju3dv/efficientloftr) | [pdf](https://zju3dv.github.io/efficientloftr/files/EfficientLoFTR.pdf) | 0.1026 | 2.117 |
 | OmniGlue (CVPR '24) | [Official](https://github.com/google-research/omniglue) | [arxiv](https://arxiv.org/abs/2405.12979) | ❌ | 6.351 |
+| xFeat-Steerers | [Official](https://colab.research.google.com/drive/1ZFifMqUAOQhky1197-WAquEV1K-LhDYP?usp=sharing) | [Discussion](https://github.com/verlab/accelerated_features/issues/32) | 0.037 | 0.124 | 
 | xFeat (CVPR '24) | [Official](https://github.com/verlab/accelerated_features) | [arxiv](https://arxiv.org/abs/2404.19174) | 0.027 | 0.048 | 
 | GIM (ICLR '24) | [Official](https://github.com/xuelunshen/gim?tab=readme-ov-file) | [arxiv](https://arxiv.org/abs/2402.11095)  |  0.077 (+LG) /  1.627 (+DKMv3) | 5.321 (+LG) /  20.301 (+DKMv3) |
 | RoMa / Tiny-RoMa (CVPR '24) | [Official](https://github.com/Parskatt/RoMa) | [arxiv](https://arxiv.org/abs/2305.15404) |  0.453 / 0.0456 |  18.950 |
 | DUSt3R (CVPR '24) | [Official](https://github.com/naver/dust3r) | [arxiv](https://arxiv.org/abs/2312.14132) | 3.639 |  26.813 |
 | DeDoDe (3DV '24) | [Official](https://github.com/Parskatt/DeDoDe/tree/main) | [arxiv](https://arxiv.org/abs/2308.08479) |  0.311 (+MNN)/ 0.218 (+LG) | ❌ |
-| Steerers (CVPR '24) | [Official](https://github.com/georg-bn/rotation-steerers) | [arxiv](https://arxiv.org/abs/2312.02152) | 0.150 | ❌ |
+| Steerers (CVPR '24) | [Official](https://github.com/georg-bn/rotation-steerers) | [arxiv](https://arxiv.org/abs/2312.02152) | 0.150 | 26.425 |
+| SphereGlue* (CVPRW '23) | [Official](https://github.com/vishalsharbidar/SphereGlue) | [pdf](https://openaccess.thecvf.com/content/CVPR2023W/IMW/papers/Gava_SphereGlue_Learning_Keypoint_Matching_on_High_Resolution_Spherical_Images_CVPRW_2023_paper.pdf) | 0.548 / 0.070  | 0.804 / 7.407  |
 | LightGlue* (ICCV '23) | [Official](https://github.com/cvg/LightGlue) | [arxiv](https://arxiv.org/abs/2306.13643) | 0.417 / 0.093 / 0.184 / 0.128 | 2.828 / 8.852 / 8.100 / 8.128 |
 | SE2-LoFTR (CVPRW '22) | [Official](https://github.com/georg-bn/se2-loftr) | [arxiv](https://arxiv.org/abs/2204.10144) | 0.133 | 2.378 | 
 | Aspanformer (ECCV '22) | [Official](https://github.com/apple/ml-aspanformer) | [arxiv](https://arxiv.org/abs/2208.14201) | 0.384 | 11.73 | 
@@ -177,9 +193,13 @@ Our implementation of Patch2Pix (+ Patch2PixSuperGlue), R2D2, and D2Net are base
 
 Runtime benchmark is the average of 5 iterations over the 5 pairs of examples in the `assets/example_pairs` folder at image size 512x512. Benchmark is done using `benchmark.py` on an NVIDIA RTX A4000 GPU. Results rounded to the hundredths place.
 
+\* `SphereGlue` model runtimes are listed in the order: SIFT, SuperPoint
+
 \* `LightGlue` model runtimes are listed in the order: SIFT, SuperPoint, Disk, ALIKED
 
 \* `Keypt2Subpx` model runtimes are listed in the order: superpoint-lg, aliked-lg, xfeat, dedode
+
+\* `MINIMA` model runtimes are listed in the order: superpoint-lg, LoFTR, RoMa (large), RoMa (tiny)
 ##
 
 ### Adding a new method
@@ -188,7 +208,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
 
     
 > [!Note]  
-> This repo is optimized usability, but necessarily for speed. The idea is to use this repo to find the matcher that best suits your needs, and then use the original code to get the best out of it.
+> This repo is optimized for usability, not necessarily for speed or performance. Ideally you can use this repo to find the matcher that best suits your needs, and then use the original code (or a modified version of this code) to get maximize performance. Default hyperparameters used here **may not be optimal for your use case!**
 
     
 ### Acknowledgements
@@ -197,11 +217,11 @@ Special thanks to the authors of the respective works that are included in this 
 
 
 ## Cite
-This repo was created as part of the EarthMatch paper. Please consider citing EarthMatch work if this repo is helpful to you!
+This repo was created as part of the EarthMatch paper. Please consider citing EarthMatch if this repo is helpful to you!
 
 ```
 @InProceedings{Berton_2024_EarthMatch,
-    author    = {Gabriele Berton, Gabriele Goletto, Gabriele Trivigno, Alex Stoken, Barbara Caputo, Carlo Masone},
+    author    = {Berton, Gabriele and Goletto, Gabriele and Trivigno, Gabriele and Stoken, Alex and Caputo, Barbara and Masone, Carlo},
     title     = {EarthMatch: Iterative Coregistration for Fine-grained Localization of Astronaut Photography},
     booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) Workshops},
     month     = {June},

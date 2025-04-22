@@ -1,5 +1,5 @@
 # usage: pip install -r requirements.txt
-torch>=2.2.0
+torch
 torchvision
 opencv-python
 matplotlib
@@ -13,7 +13,6 @@ gdown>=5.1.0
 tables
 imageio
 vispy
-xformers; os.name != 'nt'
 pyglet==1.5.28
 tensorboard
 scipy

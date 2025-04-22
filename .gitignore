@@ -4,4 +4,8 @@ __pycache__
 model_weights
 outputs_*
 *.egg-info/*
+<<<<<<< HEAD
 assets/*
+=======
+build
+>>>>>>> 0079bf7542a35d56352cd1256ad0307c2725ed37
