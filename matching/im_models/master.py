@@ -94,10 +94,31 @@ class Mast3rMatcher(BaseMatcher):
         ##################################################
         # NOTE(gogojjh):
         # filter out matches with low confidence
-        conf1 = pred1["conf"].squeeze(0).detach()
-        conf2 = pred2["conf"].squeeze(0).detach()
-        mask_high_conf = (conf1[mkpts0[:, 1].astype(np.int32), mkpts0[:, 0].astype(np.int32)] > self.min_conf_thr) & \
-                         (conf2[mkpts1[:, 1].astype(np.int32), mkpts1[:, 0].astype(np.int32)] > self.min_conf_thr)
+        conf1 = pred1["conf"].squeeze(0).detach().cpu().numpy()
+        conf2 = pred2["conf"].squeeze(0).detach().cpu().numpy()
+
+        # Convert keypoints to integer indices and clamp to valid range
+        # For mkpts0 (conf1)
+        y0_indices = mkpts0[:, 1].astype(np.int32)
+        x0_indices = mkpts0[:, 0].astype(np.int32)
+        # Clamp indices to prevent out-of-bounds
+        y0_indices = np.clip(y0_indices, 0, conf1.shape[0] - 1)
+        x0_indices = np.clip(x0_indices, 0, conf1.shape[1] - 1)
+        conf1_values = conf1[y0_indices, x0_indices]
+
+        # For mkpts1 (conf2)
+        y1_indices = mkpts1[:, 1].astype(np.int32)
+        x1_indices = mkpts1[:, 0].astype(np.int32)
+        y1_indices = np.clip(y1_indices, 0, conf2.shape[0] - 1)
+        x1_indices = np.clip(x1_indices, 0, conf2.shape[1] - 1)
+        conf2_values = conf2[y1_indices, x1_indices]
+
+        # Create boolean mask (ensures 1D array even with single element)
+        mask_high_conf = (conf1_values > self.min_conf_thr) & (conf2_values > self.min_conf_thr)
+        # Ensure mask is 1D array (avoids scalar indexing)
+        mask_high_conf = mask_high_conf.reshape(-1)
+
+        # Apply mask to keypoints
         mkpts0 = mkpts0[mask_high_conf]
         mkpts1 = mkpts1[mask_high_conf]
         ##################################################
