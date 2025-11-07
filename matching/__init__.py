@@ -12,7 +12,16 @@ from .im_models.base_matcher import BaseMatcher
 THIRD_PARTY_DIR = Path(__file__).parent.joinpath("third_party")
 
 add_to_path(THIRD_PARTY_DIR.joinpath("LightGlue"))
-from lightglue import viz2d  # for quick import later 'from matching import viz2d'
+
+# Try to import viz2d, but don't fail if pycolmap crashes on Windows
+try:
+    from lightglue import viz2d  # for quick import later 'from matching import viz2d'
+except Exception as e:
+    # pycolmap can crash on Windows when importing lightglue.SIFT
+    # This is a known issue, but viz2d is optional for most matchers
+    import warnings
+    warnings.warn(f"Could not import lightglue.viz2d (likely due to pycolmap crash on Windows): {e}")
+    viz2d = None  # Set to None so code can check for availability
 
 WEIGHTS_DIR = Path(__file__).parent.joinpath("model_weights")
 WEIGHTS_DIR.mkdir(exist_ok=True)
